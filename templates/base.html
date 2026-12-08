@@ -1,0 +1,6 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}">
+<title>{% block title %}Vital Horizon{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='vendor/bootstrap.min.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='app.css') }}">
+</head><body><header class="mast"><a class="brand" href="/"><span class="mark" aria-hidden="true">∿</span>Vital Horizon</a>
+{% if current_user.is_authenticated %}<nav><a href="/">Giám sát</a><a href="/profile">{{ current_user.name }}</a><form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="linkbtn">Đăng xuất</button></form></nav>{% endif %}</header>
+<main>{% for message in get_flashed_messages() %}<div class="notice" role="status">{{ message }}</div>{% endfor %}{% block content %}{% endblock %}</main></body></html>

@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% block content %}<section class="sheet account"><h1>{{ {'login':'Đăng nhập','register':'Đăng ký tài khoản','profile':'Hồ sơ cá nhân'}[page] }}</h1>
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if page!='login' %}{% for key,label,typ in [('name','Họ và tên','text'),('email','Email cá nhân','email'),('phone','Số điện thoại','tel')] %}<label>{{ label }}<input class="form-control" type="{{ typ }}" name="{{ key }}" value="{{ profile.get(key,'') }}" required></label>{% endfor %}{% endif %}
+<label>Tên đăng nhập<input class="form-control" name="username" value="{{ profile.get('username','') }}" autocomplete="username" required></label>
+{% if page=='profile' %}<label>Mật khẩu hiện tại<input class="form-control" type="password" name="current_password" autocomplete="current-password" required></label>{% endif %}
+<label>{{ 'Mật khẩu mới (nếu đổi)' if page=='profile' else 'Mật khẩu' }}<input class="form-control" type="password" name="password" autocomplete="{{ 'current-password' if page=='login' else 'new-password' }}" {% if page!='profile' %}required{% endif %}></label>
+{% if page=='register' %}<label>Mã mời (để trống nếu đăng ký người dùng)<input class="form-control" name="invite" type="password"></label>{% endif %}
+<button class="action">{{ {'login':'Đăng nhập','register':'Tạo tài khoản','profile':'Lưu thông tin'}[page] }}</button></form>
+{% if page=='login' %}<a href="/register">Đăng ký tài khoản</a>{% elif page=='register' %}<a href="/login">Đã có tài khoản? Đăng nhập</a>{% endif %}</section>{% endblock %}

@@ -1,0 +1,4 @@
+-r requirements.txt
+gpiozero==2.0.1
+smbus2>=0.4.3,<1
+# lgpio provided by Raspberry Pi OS python3-lgpio through --system-site-packages
