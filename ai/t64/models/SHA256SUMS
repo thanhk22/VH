@@ -1,0 +1,3 @@
+25f096993e61f485c9ba679d0516300f4f67a9812ad24d0808bbf1cae35e1e0c  ai/t64/models/fall_best.onnx
+a6c2f6a3896a4d51131d14d7a80a3d08b50f559af5a58a45d5b098aef510a70f  ai/t64/models/rtmpose_t_coco17.onnx
+ceb11c07298f95c50d7c5abeb906d03340c85f23aa79e3e66966e7fb6c307250  ai/t64/models/yolox_tiny_person.onnx

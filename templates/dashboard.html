@@ -1,0 +1,48 @@
+{% extends 'base.html' %}{% block content %}<div id="monitor" data-admin="{{ 1 if current_user.role=='admin' else 0 }}">
+<div class="headline"><div><div class="eyebrow">VITAL HORIZON / THEO DÕI TẠI NHÀ</div><h1>Giám sát sức khỏe</h1></div><span class="pill" id="connection" role="status">Đang kết nối</span></div>
+{% if sim %}<div class="sim">MÔ PHỎNG · Hình ảnh, kết quả AI và chỉ số dùng để thử giao diện. Email và GPIO đã tắt.</div>{% endif %}
+<div id="alarms" aria-live="polite"></div>
+{% if current_user.role == 'admin' %}
+<div class="mb-3">
+  <button type="button" id="stopAlarm" class="btn btn-danger" hidden>
+    Dừng cảnh báo
+  </button>
+  <span id="stopAlarmStatus" role="status"></span>
+</div>
+{% endif %}
+<div class="layout"><section class="sheet cam"><div class="sheethead"><h2>Camera trực tiếp</h2><label class="switch"><input type="checkbox" id="bones" checked> Khung xương</label></div>
+{% if not sim %}<div class="mb-2">
+<span id="cameraSource">Camera Pi</span>
+{% if current_user.role == 'admin' %}<button class="secondary" id="useLaptop" type="button">Dùng camera laptop</button>
+<button class="secondary" id="usePi" type="button">Dùng camera Pi</button>{% endif %}
+</div>{% endif %}
+<div class="screen"><canvas id="video" width="640" height="480" aria-label="Camera và kết quả nhận diện"></canvas><span id="empty">Đang chờ webcam</span>
+<button type="button" class="pan" data-pan="left" aria-label="Xoay camera sang trái">&lt;</button>
+<button type="button" class="pan" data-pan="right" aria-label="Xoay camera sang phải">&gt;</button></div>
+<div class="foot"><span id="track">Chưa có Track ID</span><span id="fps">— FPS</span></div></section>
+<section class="sheet vitals"><div class="sheethead"><h2>Chỉ số hiện tại</h2><span class="micro">MAX30100</span></div>
+<div class="measure"><span>Nhịp tim</span><div><strong id="bpm">—</strong> <small>BPM</small></div></div>
+<div class="measure oxygen"><span>Độ bão hòa oxy ước tính</span><div><strong id="spo2">—</strong> <small>% SpO₂</small></div></div>
+<div class="quality" id="quality">Đang chờ tín hiệu</div></section>
+<section class="sheet chartbox"><div class="sheethead"><h2>Diễn biến chỉ số</h2><span class="micro">3 phút gần nhất</span></div><div class="plot"><canvas id="chart"></canvas></div></section>
+<section class="sheet"><div class="sheethead"><h2>Thiết bị</h2></div><dl id="devices"></dl><p id="servo"></p></section></div>
+{% if current_user.role == 'admin' %}
+<section class="sheet section">
+  <div class="sheethead"><h2>Thử cảnh báo còi và email</h2></div>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-warning" data-test-alert="orange">
+      Thử cảnh báo cam · SpO₂
+    </button>
+    <button type="button" class="btn btn-danger" data-test-alert="red">
+      Thử cảnh báo đỏ · Té ngã
+    </button>
+  </div>
+</section>
+{% endif %}
+<section class="sheet section"><div class="sheethead"><h2>Lịch sử cảnh báo</h2><button id="history" class="secondary">Xem cũ hơn</button></div><div class="table-responsive"><table class="table"><thead><tr><th>Thời điểm</th><th>Sự kiện</th><th>Ghi nhận</th><th>Email</th><th>Xác nhận</th></tr></thead><tbody id="historyrows"></tbody></table></div><button id="recent" class="linkbtn" hidden>Về mới nhất</button></section>
+{% if current_user.role=='admin' %}<section class="sheet section"><details><summary>Cấu hình cảnh báo</summary>
+<form id="settings" class="settings"><label>Ngưỡng P(Fall)<input class="form-control" name="threshold" type="number" min=".01" max=".99" step=".01" value="{{ config.threshold }}" required></label>
+{% for key,label,lo,hi in [('bpm_low','BPM thấp',30,150),('bpm_high','BPM cao',40,200),('spo2_low','SpO₂ thấp (%)',50,100),('bpm_delta','Thay đổi BPM so với nền',1,120),('spo2_drop','SpO₂ giảm (điểm %)',1,30),('sustain','Thời gian bất thường (giây)',1,180)] %}<label>{{ label }}<input class="form-control" name="{{ key }}" type="number" min="{{ lo }}" max="{{ hi }}" step="any" value="{{ config[key] }}" required></label>{% endfor %}
+<label class="wide">Email người thân<input class="form-control" type="email" name="recipient" value="{{ config.recipient }}"></label><button class="action">Lưu và áp dụng</button></form></details></section>{% endif %}
+<div id="feedback" role="status"></div></div>
+<script src="{{ url_for('static',filename='vendor/socket.io.min.js') }}"></script><script src="{{ url_for('static',filename='vendor/chart.umd.min.js') }}"></script><script src="{{ url_for('static',filename='dashboard.js') }}"></script>{% endblock %}

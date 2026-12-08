@@ -1,0 +1,44 @@
+# Virtual environments
+.venv*/
+venv*/
+env/
+ENV/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Security
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Runtime data
+*.log
+logs/
+recordings/
+captures/
+uploads/
+
+# Compressed files
+*.tar.gz
+*.zip
+
+# IDE
+.vscode/
+.idea/.env
+instance/
+__pycache__/
+.venv/
+.pytest_cache/
+*.pyc
+.venv311/

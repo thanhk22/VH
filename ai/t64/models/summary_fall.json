@@ -1,0 +1,37 @@
+{
+  "task": "fall detection: Abnormal vs Normal",
+  "labels": {
+    "0": "Normal",
+    "1": "Abnormal"
+  },
+  "threshold": 0.45,
+  "T_fixed": 64,
+  "feature_dim": 277,
+  "hidden_dim": 192,
+  "best_val_f1": 0.8995775220280743,
+  "best_epoch": 13,
+  "val": {
+    "tp": 762,
+    "fn": 15,
+    "fp": 385,
+    "tn": 9900,
+    "precision": 0.6643417611159547,
+    "recall": 0.9806949806949807,
+    "f1": 0.7920997920997921,
+    "false_alarm_rate": 0.0374331550802139,
+    "accuracy": 0.9638401735671669,
+    "macro_f1": 0.8861489059508861
+  },
+  "test": {
+    "tp": 1146,
+    "fn": 19,
+    "fp": 815,
+    "tn": 14989,
+    "precision": 0.5843957164711882,
+    "recall": 0.9836909871244636,
+    "f1": 0.7332053742802304,
+    "false_alarm_rate": 0.051569222981523666,
+    "accuracy": 0.9508515528316341,
+    "macro_f1": 0.8530689989666762
+  }
+}
