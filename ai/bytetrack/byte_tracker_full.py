@@ -15,7 +15,6 @@ class STrack(BaseTrack):
         self.is_activated = False
         self.observed_box = self.tlwh_to_tlbr(self._tlwh)
         self.score = score
-        self.tracklet_len = 0
 
     def predict(self):
         mean_state = self.mean.copy()
@@ -40,7 +39,6 @@ class STrack(BaseTrack):
         self.kalman_filter = kalman_filter
         self.track_id = self.next_id()
         self.mean, self.covariance = self.kalman_filter.initiate(self.tlwh_to_xyah(self._tlwh))
-        self.tracklet_len = 0
         self.state = TrackState.Tracked
         if frame_id == 1:
             self.is_activated = True
@@ -51,7 +49,6 @@ class STrack(BaseTrack):
         self.mean, self.covariance = self.kalman_filter.update(
             self.mean, self.covariance, self.tlwh_to_xyah(new_track.tlwh)
         )
-        self.tracklet_len = 0
         self.state = TrackState.Tracked
         self.is_activated = True
         self.frame_id = frame_id
@@ -62,7 +59,6 @@ class STrack(BaseTrack):
 
     def update(self, new_track, frame_id):
         self.frame_id = frame_id
-        self.tracklet_len += 1
         new_tlwh = new_track.tlwh
         self.mean, self.covariance = self.kalman_filter.update(
             self.mean, self.covariance, self.tlwh_to_xyah(new_tlwh)

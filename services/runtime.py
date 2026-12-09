@@ -533,75 +533,8 @@ class Runtime:
             if servo is not None:
                 servo.close()
 
-    # def buzzer(self):
-    #     pin = None
-    #     try:
-    #         if not self.cfg.sim:
-    #             from gpiozero import DigitalOutputDevice
 
-    #             pin = DigitalOutputDevice(self.cfg.buzzer_pin, initial_value=False)
-    #         while not self.stop.is_set():
-    #             level = alarm_kind(self.store.events(active=True))
-    #             on = level == "red" or (
-    #                 level == "orange" and time.monotonic() % 1 < 0.35
-    #             )
-    #             if pin is not None:
-    #                 pin.value = bool(on)
-    #             self.status("buzzer", level or "idle")
-    #             self.stop.wait(0.12)
-    #     finally:
-    #         if pin is not None:
-    #             pin.close()
-    # def buzzer(self):
-    #     import os
-    #     from gpiozero import PWMOutputDevice
-
-    #     # Khởi tạo một lần trong nhánh phần cứng thật
-    #     pin = PWMOutputDevice(
-    #         self.cfg.buzzer_pin,  # BCM23 = pin vật lý 16
-    #         frequency=int(os.getenv("BUZZER_FREQ_HZ", "2800")),
-    #         initial_value=0,
-    #     )
-
-    #     # Trong vòng lặp, sau khi worker đã tính biến on
-    #     pin.value = 0.5 if on else 0
-    # def buzzer(self):
-    #     import os
-    #     import time
-    #     from .alarms import alarm_kind
-
-    #     pin = None
-    #     try:
-    #         if not self.cfg.sim:
-    #             from gpiozero import PWMOutputDevice
-
-    #             pin = PWMOutputDevice(
-    #                 self.cfg.buzzer_pin,
-    #                 frequency=int(os.getenv("BUZZER_FREQ_HZ", "2800")),
-    #                 initial_value=0,
-    #             )
-
-    #         while not self.stop.is_set():
-    #             level = alarm_kind(self.store.events(active=True))
-
-    #             # Đỏ: kêu liên tục. Cam: kêu khoảng 0,35 giây mỗi giây.
-    #             on = level == "red" or (
-    #                 level == "orange" and time.monotonic() % 1.0 < 0.35
-    #             )
-
-    #             if pin is not None:
-    #                 pin.value = 0.5 if on else 0.0
-
-    #             self.status("buzzer", level or "idle")
-    #             self.stop.wait(0.05)
-
-    #     finally:
-    #         if pin is not None:
-    #             pin.close()
     def buzzer(self):
-        import os
-        import time
-        from .alarms import alarm_kind
 
         pin = None
         previous_level = None

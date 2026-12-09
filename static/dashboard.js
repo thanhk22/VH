@@ -131,7 +131,6 @@ if (admin) {
         button.disabled = true;
         try {
           await post("/api/test-alert/" + kind);
-          // message("Đã xếp hàng email thử cảnh báo " + color + ". Xem cột Email trong lịch sử.");
           message("Cảnh báo thử " + color + " đang hoạt động. Bấm Dừng cảnh báo để tắt còi.");
           oldPage = false;
           await refresh();

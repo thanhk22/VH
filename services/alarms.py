@@ -3,7 +3,6 @@ class Episode:
 
     def __init__(self, store, kind, simulation):
         self.store, self.kind, self.sim = store, kind, simulation
-        # self.active = any(e["kind"] == kind for e in store.events(active=True))
         self.active = any(
             e["kind"] == kind and not e.get("is_test", False)
             for e in store.events(active=True)

@@ -6,7 +6,6 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import numpy as np
 from ai.integrity import verify_weights
 from config import Settings
 
@@ -163,29 +162,7 @@ def test_buzzer_servo(c):
         finally:
             buzzer.off()
             servo.detach()
-        # angle = 0
-        # direction = 1
-        # try:
-        #     servo.angle = angle
-        #     buzzer.value = 0.5  # Xung vuông 50%, duy trì suốt phép thử
-        #     time.sleep(0.5)
 
-        #     while True:
-        #         angle += direction
-        #         servo.angle = angle
-
-        #         if angle >= right:
-        #             direction = -1
-        #         elif angle <= left:
-        #             direction = 1
-
-        #         time.sleep(1.0 / c.speed)  # Mỗi bước 1°, tốc độ lấy từ .env
-
-        # except KeyboardInterrupt:
-        #     print("\nĐã dừng phép thử.")
-        # finally:
-        #     buzzer.off()
-        #     servo.detach()
 
 if __name__ == "__main__":
     main()

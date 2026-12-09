@@ -30,7 +30,6 @@ class TemporalV7(TemporalFilter):
     def clear(self):
         super().clear()
         self.clock = None
-        self.last_unknown = None
         self.pose_bridge = False
 
     def clip_anchor(self, t, pose, box):
@@ -104,7 +103,7 @@ class TemporalV7(TemporalFilter):
                 self.reason='Da tro lai tu the dung; huy nghi ngo'
             elif not post_down(self.anchor,cur):
                 # Unknown geometry is not a veto, but cannot count toward alarm.
-                self.high=[]; self.down_count=0; self.last_unknown=t
+                self.high=[]; self.down_count=0
                 self.status='THIEU DU LIEU'
                 self.reason='Da ghi nhan chuyen nhanh; cho pose sau nga ro hon'
                 return False

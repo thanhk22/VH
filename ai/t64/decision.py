@@ -44,7 +44,6 @@ class CameraTest:
         self.alert_score = None
         self.last_score = None
         self.safe_since = None
-        self.last_miss = None
         self.gap_upright = False
         self.gap_uncertain = False
         self.motion_threshold = self.threshold
@@ -75,7 +74,6 @@ class CameraTest:
         if self.temporal_mode != "legacy" and os.getenv("VH_TRACE_FILTER") == "1":
             print(f"VH_FILTER mode={self.temporal_mode} t={now} status=THIEU DU LIEU reason={reason}", flush=True)
         self.safe_since = None
-        self.last_miss = now
         self.motion.reason = reason
         if now is not None and (self.event.memory.last_time is None or now > self.event.memory.last_time):
             self.event.update(now, observed=False)

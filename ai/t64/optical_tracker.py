@@ -20,7 +20,7 @@ class OpticalTracker:
 
     def reset(self):
         self.gray = self.points = self.box = self.real_time = self.last_time = None
-        self.shape = self.scale = None
+        self.shape = None
 
     def _gray(self, frame):
         h, w = frame.shape[:2]
@@ -51,7 +51,7 @@ class OpticalTracker:
             return False
         self.gray, self.points, self.box = gray, points, box
         self.real_time = self.last_time = now
-        self.shape, self.scale = frame.shape[:2], scale
+        self.shape = frame.shape[:2], scale
         return True
 
     def update(self, frame, now, *, camera_moving=False):

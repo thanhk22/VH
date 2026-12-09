@@ -1,3 +1,0 @@
--r requirements.txt
-pytest>=8,<10
-smbus2>=0.4.3,<1

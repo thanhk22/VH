@@ -93,7 +93,6 @@ if __name__ == "__main__":
     app = create_app(run_workers=True)
     app.extensions["socketio"].run(
         app,
-        # host="127.0.0.1",
         host="0.0.0.0",
         port=int(os.getenv("PORT", "5000")),
         allow_unsafe_werkzeug=True,

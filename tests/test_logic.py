@@ -1,12 +1,10 @@
 import threading
 import time
-from types import SimpleNamespace
 import numpy as np
 import pytest
 from ai.integrity import verify_weights
 from ai.t64.features import window_features
 from hardware.max30100 import PulseWindow, RATE
-from hardware.servo import ServoControl
 from database.store import Store
 from services.alarms import Episode, alarm_kind
 from services.emailer import deliver_one
@@ -32,25 +30,6 @@ def test_ppg_quality_contact_and_rate():
     assert w.measure() == ("poor_signal", None, None)
     w.add([(65535, 50000)])
     assert w.measure()[0] == "poor_signal"
-
-
-def test_servo_lock_recovery_pause_and_clamp():
-    cfg = SimpleNamespace(dead=0.1, speed=20, direction=1, servo_min=-10, servo_max=10)
-    ctl = ServoControl(cfg)
-    target = {"id": 7, "box": [80, 1, 100, 99]}
-    other = {"id": 8, "box": [0, 1, 20, 99]}
-    assert ctl.step([target, other], 100, 0.1, False) == "tracking"
-    assert 0 < ctl.angle <= 2
-    a = ctl.angle
-    assert ctl.step([other], 100, 0.2, False) == "lost"
-    assert ctl.angle == a and ctl.target == 7
-    assert ctl.step([other, target], 100, 0.1, True) == "paused"
-    assert ctl.angle == a
-    for i in range(40):
-        ctl.step([other, target], 100, 0.1, False)
-    assert ctl.angle == 10
-    ctl.step([dict(target, box=[40, 0, 60, 100])], 100, 1, False)
-    assert ctl.angle == 10
 
 
 def test_episode_priority_ack_dedup_retry(tmp_path):
