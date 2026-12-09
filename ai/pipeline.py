@@ -41,6 +41,7 @@ class Pipeline:
         self.last_detection = None
         self.provisional = None
         self.fast_pending = []
+        self.fast_pending_frames = {}
         self.fast_urgent = False
         self.fast_committed = self.fast_discarded = 0
         self.flow_samples = []
@@ -60,6 +61,7 @@ class Pipeline:
         self.provisional = None
         self.fast_discarded += len(self.fast_pending)
         self.fast_pending = []
+        self.fast_pending_frames = {}
         self.fast_urgent = False
 
     def _flow_to(self, frame, now, history):
@@ -137,6 +139,7 @@ class Pipeline:
                        (runner.last_seen, runner.last_box, runner.frames[-1]) if runner.frames else None)
                 if valid_roi_pose(now, pose, box, ref):
                     self.fast_pending.append((self.flow_id, now, box.copy(), pose.copy()))
+                    self.fast_pending_frames[now] = frame.copy()
                     self.pose_only_count += 1
                     if (getattr(runner, 'v7', False) and not runner.temporal.candidate
                             and not runner.temporal.confirmed
@@ -203,7 +206,8 @@ class Pipeline:
                 if overlap(runner.last_box, replay_rows[0,:4]) >= .25:
                     self.replay_count += 1
                     intermediate = self._advance(image, replay_rows, threshold, t, history)
-                    self.pending_falls.extend(p for p in intermediate if p['label'] == 'FALL' and not p['predicted'])
+                    self.pending_falls.extend(dict(p, evidence_frame=image, evidence_time=t)
+                                              for p in intermediate if p['label'] == 'FALL' and not p['predicted'])
         result = self._advance(frame, rows, threshold, now, history, estimate=estimate,
                                flow_done=self.low_fps and replay is None)
         self.last_capture = now
@@ -280,6 +284,7 @@ class Pipeline:
                     self._reset_flow()
         provisional, self.provisional = self.provisional, None
         batch, self.fast_pending = self.fast_pending, []
+        batch_frames, self.fast_pending_frames = self.fast_pending_frames, {}
         if batch:
             # Require a real single-person detector observation and the same
             # ByteTrack ID; ambiguous/missing association discards entire batch.
@@ -308,7 +313,9 @@ class Pipeline:
                         if getattr(runner, 'v7', False) and label == 'FALL' and runner.event.latched:
                             # Identity has just been verified by the detector;
                             # retain a confirmed event even if the current pose fails.
-                            self.pending_falls.append(dict(id=tid, label='FALL', abnormal=score, predicted=False))
+                            self.pending_falls.append(dict(id=tid, label='FALL', abnormal=score, confidence=score,
+                                                           predicted=False, box=pb.tolist(),
+                                                           evidence_frame=batch_frames.get(pt), evidence_time=pt))
                         self.fast_committed += 1
                 else:
                     self.fast_discarded += len(batch)

@@ -7,7 +7,7 @@ import time
 from filelock import FileLock
 from .alarms import alarm_kind
 from .emailer import deliver_one
-from .email_snapshot import capture_snapshot, enabled as email_image_enabled
+from .email_snapshot import capture_snapshot, capture_fall_snapshot, enabled as email_image_enabled
 from .frame_buffer import FrameBuffer
 import uuid
 
@@ -41,6 +41,8 @@ class Runtime:
     def __init__(self, cfg, store):
         self.cfg, self.store = cfg, store
         self.stop = threading.Event()
+        self.buzzer_wake = threading.Event()
+        self.email_wake = threading.Event()
         self.lock = threading.RLock()
         self.cfg_lock = threading.Lock()
         self.settings = store.settings()
@@ -120,6 +122,8 @@ class Runtime:
 
     def close(self):
         self.stop.set()
+        self.buzzer_wake.set()
+        self.email_wake.set()
         for t in self.threads:
             t.join(timeout=12)
         if all(not t.is_alive() for t in self.threads):
@@ -368,28 +372,38 @@ class Runtime:
 
     def update_falls(self, people, captured, recovery, *, pending=(), frame=None, epoch=None):
         labels = {f"red:{self.track_session}:{p['id']}": p["label"] for p in people}
-        # Prefer current-frame confirmation. A replay-only event must not be
-        # illustrated with a different (possibly already recovered) frame.
-        current_ids = {p['id'] for p in people if p['label'] == 'FALL' and not p.get('predicted', False)}
-        snapshot = None
-        snapshot_attempted = False
+        # A current red observation takes precedence over replay of the same ID.
+        # Do not source a photo from self.raw: camera may have advanced already.
         for person in [*people, *pending]:
             key = f"red:{self.track_session}:{person['id']}"
-            if person["label"] == "FALL" and not person.get("predicted", False) and key not in recovery:
+            if person["label"] != "FALL" or person.get("predicted", False) or key in recovery:
+                continue
+            score = person.get("confidence")
+            if score is None:
                 score = person.get("abnormal")
-                detail = f"ID {person['id']} · P(Fall) {score:.1%}" if score is not None else f"ID {person['id']} · Fall"
-                image = None
-                if (person['id'] in current_ids and frame is not None and not self.cfg.sim
-                        and email_image_enabled('red') and self.config().get('recipient', '').strip()):
-                    if not snapshot_attempted:
-                        snapshot_attempted = True
-                        with self.lock:
-                            valid = epoch == self.epoch and captured > self.pan_settled
-                        if valid:
-                            snapshot = capture_snapshot(frame, captured)
-                    image = snapshot
+            detail = f"ID {person['id']} · P sự kiện {score:.1%}" if score is not None else f"ID {person['id']} · Fall"
+            image = None
+            evidence = person.get('evidence_frame') if person.get('evidence_time') is not None else None
+            evidence_time = person.get('evidence_time')
+            if evidence_time is None and any(person is p for p in people):
+                evidence, evidence_time = frame, captured
+            images_allowed = (self.config().get('recipient', '').strip()
+                              or os.getenv('VH_EMAIL_IMAGE_ALL_USERS', '0').strip() == '1')
+            if (evidence is not None and not self.cfg.sim and email_image_enabled('red')
+                    and images_allowed):
+                image = capture_fall_snapshot(evidence, evidence_time, person)
+            with self.lock:
+                # A camera switch or servo move invalidates in-flight inference.
+                if epoch is not None and (epoch != self.epoch or captured <= self.pan_settled):
+                    continue
+                if evidence_time is not None and epoch is not None and evidence_time <= self.pan_settled:
+                    image = None
                 self.store.start_event(key, detail, self.cfg.sim, snapshot=image)
                 recovery[key] = None
+            # Wake both independent workers immediately after the atomic event+mail commit.
+            # SMTP is never executed on the AI thread, nor does it block the buzzer.
+            self.buzzer_wake.set()
+            self.email_wake.set()
         for event in self.store.events(active=True, limit=-1):
             if event["kind"] != "red" or event["is_test"]:
                 continue
@@ -496,13 +510,14 @@ class Runtime:
                 )
 
             while not self.stop.is_set():
-                level = alarm_kind(self.store.events(active=True))
+                self.buzzer_wake.clear()
+                level = alarm_kind(self.store.events(active=True, limit=-1))
 
                 if pin is not None:
                     pin.value = 0.5 if level == "red" else 0.0
 
                 self.status("buzzer", level or "idle")
-                self.stop.wait(0.1)
+                self.buzzer_wake.wait(0.1)
 
         finally:
             if pin is not None:
@@ -510,8 +525,9 @@ class Runtime:
 
     def email(self):
         while not self.stop.is_set():
+            self.email_wake.clear()
             if self.cfg.sim or not deliver_one(self.store):
-                self.stop.wait(1)
+                self.email_wake.wait(1)
 
     def publish(self):
         while not self.stop.wait(1):

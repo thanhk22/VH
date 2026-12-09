@@ -42,7 +42,7 @@ def build_message(job):
     jpeg = job.get('jpeg')
     has_image = isinstance(jpeg, bytes) and 0 < len(jpeg) <= 256 * 1024 and job.get('image_captured') is not None
     caption = ('Ảnh camera khi gửi yêu cầu kiểm thử' if test else
-               'Khung hình tại lượt AI xác nhận ngã')
+               'Khung hình tại lượt AI xác nhận ngã (FALL)')
     image_note = (f'{caption} · {local_time(job["image_captured"])}' if has_image else
                   'Không có ảnh camera trong email này.')
     disclaimer = 'Cảnh báo tự động hỗ trợ theo dõi, không phải chẩn đoán y khoa.'
