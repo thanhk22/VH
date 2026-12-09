@@ -32,36 +32,4 @@ class Episode:
 
 def alarm_kind(events):
     pending = {e["kind"] for e in events if e["ack"] is None and e["ended"] is None}
-    return "red" if "red" in pending else ("orange" if "orange" in pending else None)
-
-
-class VitalTrend:
-    """Compare good readings against the median of recent stable observations."""
-
-    def __init__(self):
-        from collections import deque
-
-        self.baseline = deque(maxlen=30)
-        self.last = None
-
-    def observe(self, quality, bpm, spo2, now, cfg):
-        from statistics import median
-
-        if quality != "ok" or (self.last is not None and now - self.last > 3):
-            self.baseline.clear()
-        self.last = now
-        if quality != "ok":
-            return None, ""
-        reasons = []
-        if not cfg["bpm_low"] <= bpm <= cfg["bpm_high"]:
-            reasons.append("BPM ngoài khoảng")
-        if spo2 < cfg["spo2_low"]:
-            reasons.append("SpO₂ thấp")
-        if len(self.baseline) >= 10:
-            if abs(bpm - median(x[0] for x in self.baseline)) >= cfg["bpm_delta"]:
-                reasons.append("BPM thay đổi nhanh")
-            if median(x[1] for x in self.baseline) - spo2 >= cfg["spo2_drop"]:
-                reasons.append("SpO₂ giảm so với nền")
-        if not reasons:
-            self.baseline.append((bpm, spo2))
-        return bool(reasons), f"BPM {bpm} · SpO₂ {spo2}% · " + ", ".join(reasons)
+    return "red" if "red" in pending else None

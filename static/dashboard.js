@@ -18,13 +18,12 @@ const vi = {
   error: "Lỗi",
   idle: "Sẵn sàng",
   red: "Còi liên tục",
-  orange: "Còi ngắt quãng",
   sent: "Đã gửi",
   queued: "Chờ gửi",
   retry: "Chờ gửi lại",
   off: "Tắt / chưa cấu hình",
 };
-const kinds = { red: "Nghi ngờ té ngã", orange: "Chỉ số bất thường" };
+const kinds = { red: "Nghi ngờ té ngã" };
 function el(tag, text) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -126,7 +125,7 @@ if (admin) {
     document.querySelectorAll("[data-test-alert]").forEach((button) => {
       button.addEventListener("click", async () => {
         const kind = button.dataset.testAlert;
-        const color = kind === "red" ? "đỏ" : "cam";
+        const color = "đỏ";
 
         button.disabled = true;
         try {
@@ -190,41 +189,6 @@ for (const button of panButtons) {
     }
   };
 }
-const chart = new Chart($("chart"), {
-  type: "line",
-  data: {
-    labels: [],
-    datasets: [
-      { label: "BPM", borderColor: "#177353", data: [], yAxisID: "bpm" },
-      {
-        label: "SpO₂ (%)",
-        borderColor: "#336a96",
-        data: [],
-        yAxisID: "oxygen",
-      },
-    ],
-  },
-  options: {
-    responsive: true,
-    maintainAspectRatio: false,
-    animation: false,
-    elements: {
-      point: { radius: 0 },
-      line: { borderWidth: 2, spanGaps: false },
-    },
-    scales: {
-      x: { ticks: { maxTicksLimit: 5 } },
-      bpm: { position: "left", title: { display: true, text: "BPM" } },
-      oxygen: {
-        position: "right",
-        suggestedMin: 85,
-        suggestedMax: 100,
-        title: { display: true, text: "SpO₂ (%)" },
-        grid: { drawOnChartArea: false },
-      },
-    },
-  },
-});
 let socket;
 let pendingAlarmIds = [];
 let stoppingAlarm = false;
@@ -278,9 +242,6 @@ async function refresh() {
     $("connection").textContent = socket?.connected
       ? "Trực tuyến"
       : "Kết nối HTTP";
-    $("bpm").textContent = s.bpm ?? "—";
-    $("spo2").textContent = s.spo2 ?? "—";
-    $("quality").textContent = vi[s.quality] || s.quality;
     $("fps").textContent = "AI " + s.fps + " FPS · Camera " + (s.capture_fps ?? "—") + " FPS";
     $("track").textContent = s.tracks.length
       ? s.tracks
@@ -300,7 +261,6 @@ async function refresh() {
     const names = {
       camera: "Webcam USB",
       ai: "AI",
-      sensor: "MAX30100",
       servo: "Servo",
       buzzer: "Buzzer",
     };
@@ -320,7 +280,7 @@ async function refresh() {
       const box = el("div", "");
       box.className = "alarm " + e.kind;
       box.append(
-        el("strong", (e.kind === "red" ? "ĐỎ" : "CAM") + " · " + kinds[e.kind]),
+        el("strong", "ĐỎ" + " · " + kinds[e.kind]),
         el(
           "span",
           e.detail +
@@ -332,15 +292,8 @@ async function refresh() {
       alerts.append(box);
     }
     if (!oldPage) table(s.events);
-    chart.data.labels = s.readings.map((r) => time(r[0]));
-    chart.data.datasets.forEach(
-      (set, i) => (set.data = s.readings.map((r) => r[i + 1])),
-    );
-    chart.update("none");
   } catch (e) {
     $("connection").textContent = "Mất kết nối";
-    $("bpm").textContent = $("spo2").textContent = "—";
-    $("quality").textContent = "Chưa có dữ liệu mới";
   } finally {
     updating = false;
   }

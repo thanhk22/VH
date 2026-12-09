@@ -132,23 +132,6 @@ def test_test_alert_and_freshness(store,tmp_path,monkeypatch):
     msg = build_message(drain(store)['family@example.org'])
     assert '[Kiểm thử]' in msg['Subject']
     assert 'Không phải sự kiện sức khỏe thật' in msg.get_body(('plain',)).get_content()
-    monkeypatch.setenv('VH_EMAIL_IMAGE_ORANGE','1')
-    assert r.email_snapshot('orange') is not None
-
-
-def test_orange_snapshot_lazy(store):
-    e = Episode(store,'orange',False)
-    calls = []
-    def snap():
-        calls.append(1)
-        return photo()
-    e.update(True,0,1,'BPM 115 · SpO₂ 89%',snapshot_factory=snap)
-    e.update(True,1,1,'BPM 115 · SpO₂ 89%',snapshot_factory=snap)
-    e.update(True,2,1,'BPM 115 · SpO₂ 89%',snapshot_factory=snap)
-    assert calls == [1]
-    msg = build_message(drain(store)['family@example.org'])
-    assert 'BPM 115' in msg.get_body(('plain',)).get_content()
-    assert '#9a3412' in msg.get_body(('html',)).get_content()
 
 
 def test_jpeg_size():
@@ -197,7 +180,7 @@ def test_disabled_red_still_queues_mail(store,tmp_path,monkeypatch):
     assert drain(store)['family@example.org']['jpeg'] is None
 
 
-@pytest.mark.parametrize('kind', ['red', 'orange', 'test_red', 'test_orange'])
+@pytest.mark.parametrize('kind', ['red', 'test_red'])
 def test_all_recipients_get_same_image(store, monkeypatch, kind):
     monkeypatch.setenv('VH_EMAIL_IMAGE_ALL_USERS', '1')
     snap = photo()

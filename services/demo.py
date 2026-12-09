@@ -63,11 +63,3 @@ def people_at(t, w, h, threshold):
     ]
 
 
-def reading_at(t):
-    if 51 < t % 65 < 57:
-        return "no_contact", None, None
-    return (
-        "ok",
-        round(74 + 4 * math.sin(t / 5), 1),
-        round((88 if 19 < t % 65 < 40 else 97) + 0.5 * math.sin(t / 3), 1),
-    )

@@ -19,7 +19,6 @@ def main():
         type=Path,
         help="Photo containing a consenting subject for a pipeline check",
     )
-    parser.add_argument("--skip-sensor", action="store_true", help="Bỏ qua MAX30100 khi kiểm thiết bị")
     parser.add_argument(
         "--test-motion",
         action="store_true",
@@ -29,8 +28,6 @@ def main():
     if args.test_motion:
         test_buzzer_servo(Settings())
         return
-    if args.skip_sensor and not args.devices:
-        parser.error("--skip-sensor cần đi kèm --devices")
     verify_weights()
     print("SHA-256: OK (3 model ONNX T64)")
     if args.models or args.image:
@@ -57,8 +54,6 @@ def main():
     if args.devices:
         c = Settings()
         checks = [("Webcam", check_camera), ("Còi PWM", check_buzzer), ("Servo", check_servo)]
-        if not args.skip_sensor:
-            checks.append(("MAX30100", check_sensor))
         failed = False
         for name, check in checks:
             try:
@@ -66,8 +61,6 @@ def main():
             except Exception as exc:
                 failed = True
                 print(f"[LỖI] {name}: {type(exc).__name__}: {exc}")
-        if args.skip_sensor:
-            print("[BỎ QUA] MAX30100")
         if failed:
             raise SystemExit(1)
 
@@ -98,19 +91,6 @@ def check_servo(c):
         return f"BCM{c.servo_pin}, đã cấp phát PWM; chưa thử chuyển động"
 
 
-def check_sensor(c):
-    from hardware.max30100 import MAX30100
-    sensor = MAX30100(c.bus)
-    try:
-        count = 0
-        for _ in range(40):
-            time.sleep(0.025)
-            count += len(sensor.samples())
-        if count < 50:
-            raise OSError(f"Không đủ dữ liệu FIFO ({count} mẫu)")
-        return f"đúng part ID; {count} mẫu trong khoảng 1 giây"
-    finally:
-        sensor.close()
 
 def test_buzzer_servo(c):
     import os

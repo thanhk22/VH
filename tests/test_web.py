@@ -120,7 +120,7 @@ def test_admin_profile_settings_ack(app):
     assert c.post("/api/settings", json=cfg, headers=headers).status_code == 200
     assert app.extensions["store"].settings() == cfg
     store = app.extensions["store"]
-    eid = store.start_event("orange", "Test", sim=True)
+    eid = store.start_event("red", "Test", sim=True)
     assert c.post(f"/api/events/{eid}/ack", headers=headers).status_code == 200
     assert c.get("/api/state").json["events"][0]["actor_name"] == "Người admin"
     assert (

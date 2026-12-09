@@ -9,8 +9,7 @@ LOG = logging.getLogger(__name__)
 
 def enabled(kind):
     kind = kind.removeprefix('test_').split(':')[0]
-    return kind in ('red', 'orange') and os.getenv(
-        'VH_EMAIL_IMAGE_' + kind.upper(), '1' if kind == 'red' else '0') == '1'
+    return kind == 'red' and os.getenv('VH_EMAIL_IMAGE_RED', '1') == '1'
 
 
 def capture_snapshot(frame, captured):

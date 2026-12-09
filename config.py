@@ -37,14 +37,10 @@ class Settings:
         self.threads = number("AI_THREADS", 2, 1, 8, int)
         self.servo_pin = number("SERVO_GPIO", 18, 0, 27, int)
         self.buzzer_pin = number("BUZZER_GPIO", 23, 0, 27, int)
-        if len({self.servo_pin, self.buzzer_pin, 2, 3}) != 4:
-            raise ValueError("GPIO trùng với nhau hoặc với bus I2C mặc định")
-        self.bus = number("I2C_BUS", 1, 0, 255, int)
+        if self.servo_pin == self.buzzer_pin:
+            raise ValueError("GPIO trùng với nhau")
         self.servo_min = number("SERVO_MIN_DEG", -55, -90, 0)
         self.servo_max = number("SERVO_MAX_DEG", 55, 0, 90)
         self.speed = number("SERVO_SPEED_DPS", 28, 1, 90)
         self.dead = number("SERVO_DEAD_ZONE", 0.12, 0, 0.8)
         self.direction = -1 if os.getenv("SERVO_REVERSE", "0") == "1" else 1
-        self.contact = number("IR_CONTACT_MIN", 4500, 1, 65534)
-        self.intercept = number("SPO2_INTERCEPT", 110, 50, 150)
-        self.slope = number("SPO2_SLOPE", 25, 1, 80)

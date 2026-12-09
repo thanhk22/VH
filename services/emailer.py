@@ -25,28 +25,24 @@ def build_message(job):
     msg['Date'] = formatdate(job['started'], usegmt=True)
     kind = job['kind']
     test = kind.startswith('test_')
-    red = kind.removeprefix('test_').split(':')[0] == 'red'
-    level = 'Cảnh báo đỏ' if red else 'Cảnh báo cam'
-    title = 'Phát hiện dấu hiệu té ngã' if red else 'Chỉ số sức khỏe bất thường'
-    color, tint = ('#991b1b', '#fef2f2') if red else ('#9a3412', '#fff7ed')
+    if kind.removeprefix("test_").split(":")[0] != "red":
+        raise ValueError("Chỉ hỗ trợ cảnh báo đỏ")
+    level = 'Cảnh báo đỏ'
+    title = 'Phát hiện dấu hiệu té ngã'
+    color, tint = ('#991b1b', '#fef2f2')
     msg['Subject'] = ('[Kiểm thử] ' if test else '') + f'Vital Horizon – {title} (#{job["event_id"]})'
     when = local_time(job['started'])
     detail = str(job['detail'])
     if test:
         instruction = 'Đây là email kiểm thử hệ thống. Không phải sự kiện sức khỏe thật; không cần xử lý.'
-    elif red:
+    else:
         instruction = ('Hãy liên hệ hoặc đến kiểm tra người được giám sát sớm nhất có thể. '
                        'Nếu có dấu hiệu nguy hiểm hoặc không phản hồi, gọi cấp cứu 115. '
                        'Sau khi kiểm tra, xác nhận sự kiện trên trang giám sát.')
-    else:
-        instruction = ('Hãy kiểm tra người được giám sát và đo lại chỉ số bằng thiết bị đáng tin cậy. '
-                       'Nếu có triệu chứng nghiêm trọng, gọi cấp cứu 115. '
-                       'Xác nhận sự kiện trên trang giám sát sau khi kiểm tra.')
     jpeg = job.get('jpeg')
     has_image = isinstance(jpeg, bytes) and 0 < len(jpeg) <= 256 * 1024 and job.get('image_captured') is not None
     caption = ('Ảnh camera khi gửi yêu cầu kiểm thử' if test else
-               'Khung hình tại lượt AI xác nhận ngã' if red else
-               'Ảnh camera gần thời điểm cảnh báo (không xác nhận nguyên nhân chỉ số)')
+               'Khung hình tại lượt AI xác nhận ngã')
     image_note = (f'{caption} · {local_time(job["image_captured"])}' if has_image else
                   'Không có ảnh camera trong email này.')
     disclaimer = 'Cảnh báo tự động hỗ trợ theo dõi, không phải chẩn đoán y khoa.'
@@ -107,7 +103,7 @@ def deliver_one(store, send=smtp_send):
                FROM mail m JOIN events e ON e.id=m.event_id
                LEFT JOIN event_email_images i ON i.event_id=e.id AND (EXISTS(SELECT 1 FROM event_email_all_users a WHERE a.event_id=i.event_id) OR i.recipient=m.recipient COLLATE NOCASE)
                    AND i.captured>=?
-               WHERE m.sent IS NULL AND m.due<=?
+               WHERE (e.kind IN ('red','test_red') OR e.kind LIKE 'red:%') AND m.sent IS NULL AND m.due<=?
                ORDER BY (e.kind IN ('red','test_red') OR e.kind LIKE 'red:%') DESC,m.due LIMIT 1""",
             (now - IMAGE_TTL, now),
         ).fetchone()

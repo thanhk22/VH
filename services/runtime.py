@@ -4,9 +4,8 @@ import math
 import os
 import threading
 import time
-from collections import deque
 from filelock import FileLock
-from .alarms import Episode, VitalTrend, alarm_kind
+from .alarms import alarm_kind
 from .emailer import deliver_one
 from .email_snapshot import capture_snapshot, enabled as email_image_enabled
 from .frame_buffer import FrameBuffer
@@ -46,12 +45,11 @@ class Runtime:
         self.cfg_lock = threading.Lock()
         self.settings = store.settings()
         self.devices = dict.fromkeys(
-            ("camera", "ai", "sensor", "servo", "buzzer"), "starting"
+            ("camera", "ai", "servo", "buzzer"), "starting"
         )
         self.live = dict(
-            bpm=None, spo2=None, quality="starting", target=None, angle=None, fps=0
+            target=None, angle=None, fps=0
         )
-        self.readings = deque(maxlen=180)
         self.pipeline = None
         self.raw = self.image = None
         self.frames = FrameBuffer(seconds=3., max_frames=45)
@@ -71,7 +69,7 @@ class Runtime:
             raise ValueError("Khoảng xung servo không hợp lệ")
         self.track_session = uuid.uuid4().hex
         self.people = []
-        self.image_time = self.sensor_time = 0.0
+        self.image_time = 0.0
         self.seen = 0.0
         self.width = cfg.width
         self.threads = []
@@ -86,7 +84,6 @@ class Runtime:
         for fn in (
             self.camera,
             self.inference,
-            self.sensor,
             self.servo,
             self.buzzer,
             self.email,
@@ -107,8 +104,6 @@ class Runtime:
                 key = {"inference": "ai"}.get(fn.__name__, fn.__name__)
                 with self.lock:
                     self.devices[key] = "error · " + type(exc).__name__
-                    if key == "sensor":
-                        self.live.update(bpm=None, spo2=None, quality="error")
                     if key == "camera" and self.publisher:
                         continue
                     if key == "camera":
@@ -152,7 +147,6 @@ class Runtime:
                 mode=self.cfg.mode,
                 devices=self.devices.copy(),
                 **self.live,
-                readings=list(self.readings),
                 tracks=[
                     {k: v for k, v in p.items() if k != "points"} for p in self.people
                 ],
@@ -169,9 +163,6 @@ class Runtime:
                 data["fps"] = 0
                 if data["devices"]["ai"] == "ok":
                     data["devices"]["ai"] = "stale"
-            if self.sensor_time and now - self.sensor_time > 3:
-                data.update(bpm=None, spo2=None, quality="stale")
-                data["devices"]["sensor"] = "stale"
         data.update(
             settings=self.config(),
             active=self.store.events(active=True),
@@ -289,7 +280,7 @@ class Runtime:
         continuity = os.getenv("VH_TRACK_CONTINUITY", "0") == "1"
         no_fall_alert = os.getenv("VH_DIAG_NO_FALL_ALERT", "0") == "1"
         if no_fall_alert:
-            print("VH_DIAG new_red_alerts=disabled (existing red and orange alerts unaffected)", flush=True)
+            print("VH_DIAG new_red_alerts=disabled (existing red alerts unaffected)", flush=True)
         recovery = {}
         while not self.stop.is_set():
             with self.lock:
@@ -413,50 +404,6 @@ class Runtime:
                 self.store.end_event(key)
                 recovery.pop(key, None)
 
-    def sensor(self):
-        from hardware.max30100 import MAX30100, PulseWindow
-        from . import demo
-
-        c = self.cfg
-        dev = None
-        trend = VitalTrend()
-        orange = Episode(self.store, "orange", c.sim)
-        try:
-            window = PulseWindow(c.contact, c.intercept, c.slope)
-            if not c.sim:
-                dev = MAX30100(c.bus)
-            last_emit = 0.0
-            last_data = time.monotonic()
-            while not self.stop.is_set():
-                now = time.monotonic()
-                if dev:
-                    data = dev.samples()
-                    if len(data):
-                        last_data = now
-                        window.add(data)
-                    if now - last_data > 1:
-                        raise OSError("MAX30100 ngừng trả mẫu")
-                if now - last_emit >= 1:
-                    last_emit = now
-                    quality, bpm, spo2 = (
-                        demo.reading_at(now - self.started)
-                        if c.sim
-                        else window.measure()
-                    )
-                    cfg = self.config()
-                    abnormal, detail = trend.observe(quality, bpm, spo2, now, cfg)
-                    orange.update(abnormal, now, cfg["sustain"], detail,
-                                  snapshot_factory=lambda: self.email_snapshot("orange"))
-                    with self.lock:
-                        self.sensor_time = now
-                        self.devices["sensor"] = quality
-                        self.live.update(bpm=bpm, spo2=spo2, quality=quality)
-                        self.readings.append([time.time(), bpm, spo2])
-                self.stop.wait(0.05 if c.sim else 0.025)
-        finally:
-            if dev:
-                dev.close()
-
     def pan_positions(self):
         return [a for a in (-self.pan_side, 0, self.pan_side)
                 if self.cfg.servo_min <= a * self.cfg.direction <= self.cfg.servo_max]
@@ -537,8 +484,6 @@ class Runtime:
     def buzzer(self):
 
         pin = None
-        previous_level = None
-        orange_started = 0.0
 
         try:
             if not self.cfg.sim:
@@ -552,23 +497,11 @@ class Runtime:
 
             while not self.stop.is_set():
                 level = alarm_kind(self.store.events(active=True))
-                now = time.monotonic()
-
-                if level == "red":
-                    on = True
-                elif level == "orange":
-                    # Bắt đầu bằng 1 giây kêu, sau đó nghỉ 1 giây.
-                    if previous_level != "orange":
-                        orange_started = now
-                    on = (now - orange_started) % 2.0 < 1.0
-                else:
-                    on = False
 
                 if pin is not None:
-                    pin.value = 0.5 if on else 0.0
+                    pin.value = 0.5 if level == "red" else 0.0
 
                 self.status("buzzer", level or "idle")
-                previous_level = level
                 self.stop.wait(0.1)
 
         finally:

@@ -208,12 +208,6 @@ def settings():
     data = request.get_json()
     ranges = dict(
         threshold=(0.01, 0.99),
-        bpm_low=(30, 150),
-        bpm_high=(40, 200),
-        spo2_low=(50, 100),
-        sustain=(1, 180),
-        bpm_delta=(1, 120),
-        spo2_drop=(1, 30),
     )
     if not isinstance(data, dict) or set(data) != set(ranges) | {"recipient"}:
         abort(400, description="Thiếu hoặc thừa trường cấu hình.")
@@ -223,8 +217,6 @@ def settings():
             if not math.isfinite(val) or not lo <= val <= hi:
                 raise ValueError(k)
             data[k] = val
-        if data["bpm_low"] >= data["bpm_high"]:
-            raise ValueError("bpm_low / bpm_high")
         addr = data["recipient"].strip()
         if addr and (len(addr) > 254 or not EMAIL.fullmatch(addr)):
             raise ValueError("email")
@@ -264,7 +256,7 @@ def pan():
 @bp.post("/api/test-alert/<kind>")
 @admin
 def test_alert(kind):
-    if kind not in ("orange", "red"):
+    if kind != "red":
         abort(404)
 
     if run().cfg.sim:

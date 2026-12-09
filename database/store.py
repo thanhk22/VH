@@ -9,12 +9,6 @@ from contextlib import contextmanager
 DEFAULTS = dict(
     threshold=0.85,
     fall_model="fsacnn_t64",
-    bpm_low=50,
-    bpm_high=110,
-    spo2_low=92,
-    sustain=10,
-    bpm_delta=25,
-    spo2_drop=4,
     recipient="",
 )
 
@@ -85,7 +79,7 @@ class Store:
         with self.open() as db:
             values = json.loads(db.execute("SELECT body FROM settings").fetchone()[0])
             values.pop("fall_model", None)
-            return values
+            return {k: values.get(k, DEFAULTS[k]) for k in ("threshold", "recipient")}
 
     def user(self, token):
         with self.open() as db:
@@ -96,6 +90,8 @@ class Store:
             return dict(row) if row else None
 
     def start_event(self, kind, detail, sim=False, *, snapshot=None):
+        if kind not in ("red", "test_red") and not kind.startswith("red:"):
+            raise ValueError("Chỉ hỗ trợ cảnh báo đỏ")
         with self.open(True) as db:
             active = db.execute(
                 "SELECT id FROM events WHERE kind=? AND ended IS NULL", (kind,)
@@ -131,7 +127,7 @@ class Store:
             return eid
 
     def queue_test_alert(self, kind, uid, *, snapshot=None):
-        labels = {"red":"nghi ngờ té ngã", "orange":"SpO₂ bất thường"}
+        labels = {"red":"nghi ngờ té ngã"}
         return self.start_event("test_" + kind, "[TEST] Thử cảnh báo " + labels[kind], snapshot=snapshot)
 
     def end_event(self, kind):
@@ -147,7 +143,7 @@ class Store:
                     WHEN EXISTS(SELECT 1 FROM mail WHERE event_id=e.id AND sent IS NULL) THEN 'queued'
                     WHEN EXISTS(SELECT 1 FROM mail WHERE event_id=e.id) THEN 'sent'
                     ELSE 'off' END AS mail_state FROM events e LEFT JOIN users u ON u.id=e.actor
-                    WHERE e.id < ?"""
+                    WHERE (e.kind IN ('red','test_red') OR e.kind LIKE 'red:%') AND e.id < ?"""
         if active:
             query += " AND e.ended IS NULL"
         with self.open() as db:

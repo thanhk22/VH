@@ -1,48 +1,100 @@
-# VITAL HORIZON trên Raspberry Pi · FSACNN T64
+# VitalHorizon trên Raspberry Pi 4
 
-Bản này tích hợp pipeline trong Thu_camera_FSACNN_T64_Windows vào dashboard, worker và SQLite của VH-main. Ba file ONNX được sao chép nguyên bản vào `ai/t64/models/`. ByteTrack của VH-main cung cấp ID cho giao diện và servo. Các tệp Stage 1 trong `weights/` là tệp lưu từ dự án trước. Tiến trình live dùng ONNX Runtime CPU.
+## 1. Chuẩn bị Raspberry Pi
 
- > **Fall Recovery V3:** đủ ba trọng số ONNX gốc, kiểm tra SHA-256 khớp. Xem [hướng dẫn triển khai và giới hạn kiểm thử](docs/UPDATE_FALL_V3.md). Không kèm .env, dữ liệu cá nhân, venv Windows/Pi hay các trọng số .pth/.pt legacy không dùng ở chế độ T64.
+Mở terminal trên Pi và kiểm tra:
 
-## Chuyển từ bản đang chạy
+~~~bash
+uname -m
+python3.11 --version
+~~~
 
-Dùng thư mục mới, giữ nguyên môi trường `/home/pi/IoT/VitalHorizon/.venv311`. Làm theo `docs/UPDATE_FALL_V3.md` để sao chép cấu hình riêng và cơ sở dữ liệu nếu cần; kiểm tra model trước khi chạy. Không chạy hai worker cùng sử dụng camera/GPIO.
-
-
-## Cài mới trên Pi OS 64-bit với Python 3.11
+Trình cài của dự án yêu cầu `aarch64` và Python `3.11.x`. Khi đã đúng phiên bản, cắm webcam USB và cài các gói hệ thống:
 
 ~~~bash
 sudo apt update
-sudo apt install -y python3-venv python3-lgpio libgl1 libglib2.0-0 i2c-tools v4l-utils
+sudo apt install -y python3.11-venv python3-lgpio libgl1 libglib2.0-0 v4l-utils
+v4l2-ctl --list-devices
+~~~
+
+## 2. Cài môi trường Python
+
+**Cài lần đầu trên Pi mới**
+
+~~~bash
 python3.11 -m venv --system-site-packages .venv311
 source .venv311/bin/activate
 bash scripts/install_pi_ai.sh
-python scripts/setup_env.py
 ~~~
 
-Các lệnh giả định python3.11 có sẵn và lgpio của HĐH tương thích với trình thông dịch đó. Cấu hình MODE, CAMERA_INDEX, GPIO và SMTP trong .env. Tham khảo [sơ đồ nối dây](docs/WIRING.md). Dùng `python scripts/preflight.py --devices --skip-sensor` khi chưa lắp MAX30100. Dừng web trước khi kiểm thiết bị. Để thử riêng giao diện, chạy `MODE=simulation python app.py`.
+Trình cài kiểm tra môi trường, cài thư viện và tự chạy thử ba model ONNX. Tùy chọn `--system-site-packages` giúp Python trong venv dùng được `lgpio` của Pi OS.
 
-## Cách hệ thống xác nhận ngã
+## 3. Tạo cấu hình và chọn webcam
 
-1. YOLOX-Tiny nhận ảnh 416 × 416 và lọc người từ 0,15 để duy trì track, ngưỡng tạo track mới 0,45. RTMPose-T trích 17 khớp COCO cho vùng người trên ảnh gốc.
-2. Pipeline giữ tối đa 64 bộ khớp hợp lệ, bắt đầu suy luận từ 5 quan sát như bản Pi cũ. Mỗi bộ cần ít nhất 8 khớp đạt điểm 0,25 và nhìn thấy ít nhất một bên hông. Mã features.py của bản Windows tạo tensor float32 [1, 64, 277] cho fall_best.onnx.
-3. Dashboard hiển thị P(Fall). Ngưỡng khởi tạo 0,85 lấy từ best-f1 của bản Windows. Điểm đạt ngưỡng cần kèm diễn biến hạ người nhanh và tư thế nằm để chuyển sang FALL. CHUA XAC NHAN cho biết điểm cao nhưng thiếu bằng chứng chuyển động. Khi đã xác nhận, bộ lọc theo dõi tư thế phục hồi theo thời gian.
-4. Sự kiện FALL đi vào luồng cảnh báo đỏ của VH-main, dùng còi, hàng đợi email và lịch sử hiện có. Cảnh báo cam dùng worker MAX30100 riêng.
-5. Mỗi Track ID có cửa sổ và bộ lọc chuyển động riêng. Khi chưa đủ 5 mẫu hợp lệ, giao diện hiển thị Đang theo dõi. Khi servo di chuyển, worker bỏ kết quả phân loại và tạo lại lịch sử tư thế để tránh dùng chuyển động camera làm bằng chứng ngã. Mỗi người được xác nhận ngã có một sự kiện riêng. Khoảng cách quan sát thưa cần bằng chứng trung gian; mất dấu ngắn hạn được hỗ trợ bằng replay và ROI detection. Khoảng cách quá 0,8 giây làm mất bằng chứng chuyển động của bộ lọc. Theo dõi FPS suy luận thực tế trên dashboard để đánh giá máy có bắt kịp chuyển động hay không.
-
-## Kiểm thử
+Trong thư mục chứa `app.py`, tạo cấu hình lần đầu:
 
 ~~~bash
-python scripts/preflight.py --models
-python scripts/preflight.py --image /duong/dan/anh_mot_nguoi.jpg
-python -m pip install -r requirements-test.txt
-python -m pytest -q
+python scripts/setup_env.py
+nano .env
 ~~~
 
-Bản Windows gốc cung cấp mẫu đối chiếu P(Fall) = 0,644955; V3 xác minh SHA-256, chưa chạy được suy luận ONNX thật trong môi trường đóng gói. Ảnh tĩnh dùng để kiểm tra luồng dữ liệu. Các bài kiểm thử chuyển động dùng chuỗi khớp có kiểm soát. Chưa đo FPS, độ nhạy, báo giả hay độ trễ email trên Raspberry Pi thực tế. Để đánh giá khả năng phát hiện, cần video có diễn biến theo thời gian, gồm cả ngồi xuống, nằm chậm và cảnh nhiều người trong điều kiện camera dự kiến.
+Nếu đã có `.env`, mở trực tiếp bằng `nano .env`. Chỉnh các dòng có sẵn như sau, giữ các khóa do script đã tạo:
 
-Các tệp chính gồm ai/t64/inference.py (YOLOX, RTMPose và phân loại), ai/t64/features.py (277 đặc trưng), ai/t64/motion_filter.py và decision.py (xác nhận), ai/pipeline.py (tích hợp ByteTrack), services/runtime.py (worker, cảnh báo) và database/store.py (ngưỡng lưu trong SQLite).
+~~~dotenv
+MODE=live
+PORT=8000
+CAMERA_INDEX=0
+CAMERA_WIDTH=640
+CAMERA_HEIGHT=480
+SERVO_GPIO=18
+BUZZER_GPIO=23
+GPIOZERO_PIN_FACTORY=lgpio
+VH_LOW_FPS=1
+~~~
 
-## V4 — chạy ở FPS thấp
+`CAMERA_INDEX=0` ứng với `/dev/video0`. Nếu webcam có nhiều nút video, chọn nút trả về định dạng hình ảnh khi chạy `v4l2-ctl -d /dev/video0 --list-formats-ext`. Chân tín hiệu servo mặc định là **BCM18 (chân vật lý 12)**, còi là **BCM23 (chân vật lý 16)**.
 
-Xem [docs/V4_LOW_FPS.md](docs/V4_LOW_FPS.md) để cài đặt, đo tốc độ và kiểm thử.
+Nếu cần gửi email, điền `SMTP_HOST`, `SMTP_FROM`, `SMTP_USER` và `SMTP_PASSWORD` theo tài khoản gửi. Dùng `SMTP_PORT=587` với `SMTP_TLS=starttls`, hoặc `SMTP_PORT=465` với `SMTP_TLS=implicit` theo nhà cung cấp. Giữ riêng file `.env` vì chứa thông tin đăng nhập và mã đăng ký quản trị.
+
+Trong nano, nhấn **Ctrl+O**, **Enter**, rồi **Ctrl+X** để lưu và thoát.
+
+## 4. Kiểm tra phần cứng và chạy web
+
+Dừng phiên VH-T64 cũ bằng **Ctrl+C** ở terminal đang chạy ứng dụng để giải phóng webcam và GPIO. Tại thư mục bản Fall Only, trong venv:
+
+~~~bash
+python scripts/preflight.py --devices
+~~~
+
+Tìm ba dòng `[OK]` cho webcam, còi PWM và servo. Kiểm tra này đọc ảnh thật từ webcam và thử cấp phát GPIO. Còi có thể im và servo đứng yên trong bước này.
+
+~~~bash
+hostname -I
+python app.py
+~~~
+
+Giữ terminal mở. Trên Pi, vào **http://127.0.0.1:8000**. Trên máy tính hoặc điện thoại cùng mạng, mở **http://IP_CUA_PI:8000**, thay tên mẫu bằng địa chỉ mạng của Pi.
+
+Chọn **Đăng ký**. Để tạo tài khoản quản trị, nhập giá trị `ADMIN_INVITE` trong `.env` vào ô mã mời. Để tạo tài khoản người dùng thường, để trống ô này. Đăng nhập và kiểm tra hình camera trên dashboard. Khi dùng chức năng thử cảnh báo ngã của quản trị viên, hệ thống có thể kích hoạt còi và gửi email thật nếu đã cấu hình.
+
+## 5. Chạy lại sau khi khởi động Pi
+
+Nếu tạo venv mới ở bước 3, dùng:
+
+~~~bash
+cd ~/IoT/VH-T64
+source .venv311/bin/activate
+python app.py
+~~~
+
+Dừng ứng dụng bằng **Ctrl+C**.
+
+## Khi gặp lỗi
+
+| Hiện tượng | Cách kiểm tra |
+|---|---|
+| Trình cài yêu cầu Bookworm 64-bit và venv Python 3.11 | Kiểm tra lại `uname -m`, `python --version`, `which python` sau khi kích hoạt venv. Đường dẫn Python phải thuộc venv đã chọn. |
+| Webcam lỗi hoặc màn hình đen | Dừng web, kiểm tra lại `v4l2-ctl --list-devices`, sửa `CAMERA_INDEX` rồi chạy lại `python scripts/preflight.py --devices`. |
+| Muốn thử giao diện khi chưa nối thiết bị | Trong venv chạy `MODE=simulation python app.py`. Dừng bằng Ctrl+C trước khi chạy live. |
+| Pi mở được web nhưng Windows không mở được | Dùng địa chỉ IP của Pi trên cùng mạng và đúng cổng trong `.env`. Trên Windows, `127.0.0.1` trỏ về chính máy Windows. |
+| Cần kiểm tra lại AI sau khi đổi môi trường | Từ thư mục dự án chạy `python scripts/preflight.py --models`. Phép thử này xác minh model và chạy suy luận mẫu. Việc đánh giá khả năng bắt ngã nhanh cần video có chuyển động thực tế. |
