@@ -1,0 +1,150 @@
+--- a/ai/t64/decision.py
++++ b/ai/t64/decision.py
+@@ -21,5 +21,4 @@
+         self.last_box = None
+         self.last_seen = None
+-        self.missed = 0
+ 
+     def clear(self):
+@@ -27,11 +26,7 @@
+         self.motion = MotionFilter()
+         self.last_box = self.last_seen = None
+-        self.missed = 0
+ 
+     def miss(self, reason):
+         self.motion.pause()
+-        self.missed += 1
+-        if self.missed >= 4:
+-            self.clear()
+         self.motion.reason = reason
+         return reason, None, None
+@@ -41,10 +36,17 @@
+             self.clear()
+         if self.last_box is not None and overlap(self.last_box, box) < 0.08:
+-            self.clear()
++            # Boxes can rotate from tall to wide in one frame of a fall.
++            # Keep the same track only within a local neighbourhood for a short gap.
++            old = self.last_box
++            old_size = old[2:] - old[:2]
++            size = box[2:] - box[:2]
++            shift = np.linalg.norm((old[:2] + old[2:] - box[:2] - box[2:]) / 2)
++            scale = min(np.linalg.norm(old_size), np.linalg.norm(size))
++            if now - self.last_seen > 0.50 or shift > 0.70 * scale:
++                self.clear()
+         pose = self.vision.keypoints(image, box)
+         visible = pose[:, 2] >= 0.25
+         if not np.isfinite(pose).all() or visible.sum() < 8 or visible[11:13].sum() == 0:
+             return self.miss("Khung xuong chua ro - lui lai")
+-        self.missed = 0
+         self.frames.append(pose)
+         self.last_box, self.last_seen = box, now
+--- a/ai/t64/motion_filter.py
++++ b/ai/t64/motion_filter.py
+@@ -16,4 +16,10 @@
+     height: float
+     aspect: float
++
++
++# Seconds between usable torso observations (capture timestamps).
++DENSE_GAP = 0.35
++SPARSE_GAP = 0.50
++EVIDENCE_GRACE = 0.80
+ 
+ 
+@@ -52,4 +58,6 @@
+         shoulders = pose[[s for s, h in available], :2].mean(axis=0)
+         hips = pose[[h for s, h in available], :2].mean(axis=0)
++        while self.raw and t - self.raw[0][0] > DENSE_GAP:
++            self.raw.popleft()
+         self.raw.append((t, np.r_[shoulders, hips, box[2:] - box[:2]]))
+         sx, sy, hx, hy, w, h = np.median([v for _, v in self.raw], axis=0)
+@@ -68,4 +76,14 @@
+             hip_drop = (current.hip_y - old.hip_y) / old.length
+             distance = (shoulder_drop + hip_drop) / 2
++            # At sparse cadence, two endpoint poses cannot establish a rapid drop.
++            # Require a separately observed intermediate shoulder and hip descent.
++            segment = [p for p in self.history if p.time >= old.time] + [current]
++            sparse = any(b.time - a.time > DENSE_GAP for a, b in zip(segment, segment[1:]))
++            if sparse and not any(
++                0.15 * shoulder_drop < (p.shoulder_y - old.shoulder_y) / old.length < 0.85 * shoulder_drop
++                and 0.15 * hip_drop < (p.hip_y - old.hip_y) / old.length < 0.85 * hip_drop
++                for p in segment[1:-1]
++            ):
++                continue
+             speed = distance / dt
+             if distance >= 0.50 and shoulder_drop >= 0.45 and hip_drop >= 0.12 and speed > best_speed:
+@@ -83,6 +101,12 @@
+ 
+     def update(self, now, pose, box, high_score):
+-        if self.last_sample is not None and not 0 < now - self.last_sample <= 0.35:
+-            self.reset()
++        if self.last_sample is not None:
++            gap = now - self.last_sample
++            if gap <= 0 or gap > EVIDENCE_GRACE:
++                self.reset()
++            elif gap > SPARSE_GAP:
++                # Keep only a drop already witnessed before the gap. Timers for
++                # lying posture and high model scores must start afresh.
++                self.pause()
+         cur = self._torso(now, pose, box)
+         if cur is None:
+--- a/tests/test_motion_filter.py
++++ b/tests/test_motion_filter.py
+@@ -84,2 +84,57 @@
+ if __name__ == "__main__":
+     unittest.main()
++
++
++def test_dropout_after_witnessed_drop_requires_fresh_down_samples():
++    gate = MotionFilter()
++    for i in range(50):
++        t = i / 20
++        gate.update(t, *example(np.clip((t-1)/0.5, 0, 1)), False)
++        if gate.anchor is not None:
++            break
++    assert gate.anchor is not None
++    gate.pause()
++    assert not gate.update(t + .60, *example(1), True)
++    assert gate.update(t + .90, *example(1), True)
++
++
++def test_sparse_cadence_rejects_missing_transition():
++    for intermediate, expected in [(0, False), (.45, True)]:
++        gate = MotionFilter()
++        result = []
++        for i, pose in enumerate([0, 0, 0, intermediate, 1, 1, 1, 1]):
++            result.append(gate.update(i * .4, *example(pose), True))
++        assert any(result) == expected
++
++
++def test_sparse_slow_lie():
++    assert not any(MotionTests().simulate(5, fps=2.5, jitter=True))
++
++
++def test_gap_too_long_discards_drop():
++    gate = MotionFilter()
++    for i in range(40):
++        gate.update(i/20, *example(np.clip((i-20)/8, 0, 1)), False)
++    assert gate.anchor
++    for i in range(70, 90):
++        assert not gate.update(i/20, *example(1), True)
++
++
++def test_low_overlap_preserves_local_track_but_not_distant_jump():
++    from ai.t64.decision import CameraTest, overlap
++
++    class Vision:
++        def keypoints(self, image, box):
++            return example(0)[0]
++
++    gate = CameraTest(Vision(), None, .85)
++    upright = np.array([200, 50, 260, 260])
++    down = np.array([225, 230, 420, 290])
++    assert overlap(upright, down) < .08
++    gate.step(None, 0, upright)
++    for i in range(4):
++        gate.miss("Mất khớp")
++    gate.step(None, .4, down)
++    assert len(gate.frames) == 2
++    gate.step(None, .6, down + 500)
++    assert len(gate.frames) == 1

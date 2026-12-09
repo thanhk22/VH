@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Virtual environment
+.venv/
+.venv311/
+venv/
+env/
+
+# Security
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Logs
+*.log
+
+# Backup
+backup*/
+*.bak
+*.zip
+*.tar.gz
+
+# Camera data
+*.mp4
+*.avi
+snapshots/
+captures/
+recordings/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
